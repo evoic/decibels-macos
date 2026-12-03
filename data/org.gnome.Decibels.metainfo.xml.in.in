@@ -134,7 +134,6 @@
       <description translate="no">
         <p>A few improvements and papercut fixes</p>
         <ul>
-          <li>Support drag and drop</li>
           <li>Seek to the start of a track after it ends</li>
           <li>Allow dragging the app window from everywhere (except the waveform)</li>
           <li>Made the playback speed popover look less cluttered by removing the +/- buttons and mark labels</li>

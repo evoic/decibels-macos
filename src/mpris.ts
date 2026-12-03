@@ -103,6 +103,13 @@ export class DBusInterface {
   start() {
     this.started = true;
 
+    // macOS does not provide a D-Bus session bus by default. Skipping the
+    // connection avoids an autolaunch attempt while keeping playback usable.
+    if (!GLib.getenv("DBUS_SESSION_BUS_ADDRESS")) {
+      console.warn("MPRIS disabled: no D-Bus session bus is available.");
+      return;
+    }
+
     Gio.bus_get(Gio.BusType.SESSION, null)
       .then(this.got_bus.bind(this))
       .catch((e: GLib.Error) => {

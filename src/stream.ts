@@ -695,6 +695,54 @@ export class APMediaStream extends Gtk.MediaStream {
     this.discoverer.discover_uri_async(file.get_uri());
   }
 
+  private fading = false;
+
+  is_fading() {
+    return this.fading;
+  }
+
+  /**
+   * Ramp the player volume to zero before tearing the pipeline down.
+   *
+   * Setting the pipeline to NULL while CoreAudio still has samples buffered
+   * cuts the waveform abruptly, which produces a click in the speakers. The
+   * fade keeps the output silent for the last few buffers.
+   */
+  fade_out_and_stop(on_finished: () => void) {
+    if (this.fading) return;
+
+    if (!this.prepared || !this.playing) {
+      this.stop();
+      on_finished();
+      return;
+    }
+
+    this.fading = true;
+
+    const steps = 10;
+    const start_volume = this._play.volume;
+    let step = 0;
+
+    const tick = () => {
+      step += 1;
+      this._play.volume = Math.max(0, start_volume * (1 - step / steps));
+
+      if (step < steps) return GLib.SOURCE_CONTINUE;
+
+      // Leave one short silent interval for the audio sink to drain its last
+      // buffer before the pipeline is set to NULL.
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
+        this.stop();
+        on_finished();
+        return GLib.SOURCE_REMOVE;
+      });
+
+      return GLib.SOURCE_REMOVE;
+    };
+
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 20, tick);
+  }
+
   stop() {
     if (this.prepared) {
       this.stream_unprepared();

@@ -1,71 +1,76 @@
 <div align="center">
-<img src="data/icons/hicolor/scalable/apps/org.gnome.Decibels.svg" height="64">
+<img src="data/icons/hicolor/scalable/apps/org.gnome.Decibels.svg" height="72">
 
-# Audio Player (Decibels)
+# Decibels for macOS
 
-Play audio files.
-
-<picture style="max-width: 600px;">
-  <source media="(prefers-color-scheme: dark)"
-          srcset="https://static.gnome.org/appdata/gnome-48/decibels/playing-dark-x1.png,
-                  https://static.gnome.org/appdata/gnome-48/decibels/playing-dark-x2.png 2x"/>
-  <source srcset="https://static.gnome.org/appdata/gnome-48/decibels/playing-light-x1.png,
-                  https://static.gnome.org/appdata/gnome-48/decibels/playing-light-x2.png 2x"/>
-  <img src="https://static.gnome.org/appdata/gnome-48/decibels/playing-light-x1.png"
-       alt="Screenshot of the app while playing a track">
-</picture>
+A macOS 27+ (Apple silicon) port of [GNOME Decibels](https://apps.gnome.org/Decibels/).
+The original GTK4 / libadwaita / GJS / GStreamer application is kept and uses
+GTK's native macOS backend.
 </div>
 
-## Installing
+## Features
 
-### Flathub
+- Native macOS window, menu bar and file open panel
+- GStreamer playback with the original waveform and player UI
+- Light/dark appearance follows macOS
+- In-app preference to make Decibels the default audio-file handler
+- Self-contained `.app` / DMG build that does not require Homebrew at runtime
 
-Decibels is available to download on
-[Flathub](https://flathub.org/apps/details/org.gnome.Decibels).
+Drag-and-drop is not supported on macOS.
 
-<a href="https://flathub.org/apps/details/org.gnome.Decibels" title="Download Decibels on Flathub">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://flathub.org/api/badge?svg&locale=en&light">
-    <source media="(prefers-color-scheme: light)" srcset="https://flathub.org/api/badge?svg&locale=en">
-    <img alt="Download Decibels on Flathub" src="https://flathub.org/api/badge?svg&locale=en">
-  </picture>
-</a>
+## Requirements
 
-### From gnome-nightly
+- macOS 27 or newer on Apple silicon
+- Xcode Command Line Tools: `xcode-select --install`
+- Node.js 22+
+- Homebrew:
 
-You can install the latest Nightly Flatpak from the [gnome-nightly] repo.
-
-```
-flatpak remote-add --user gnome-nightly https://nightly.gnome.org/gnome-nightly.flatpakrepo
-flatpak install --user gnome-nightly org.gnome.Decibels.Devel
+```sh
+brew install gtk4 libadwaita gjs gstreamer meson ninja pkgconf \
+  gobject-introspection blueprint-compiler spidermonkey@140 librsvg
 ```
 
-### From source
+## Build and run
 
-The simplest way to run the application from source is to open the project in GNOME Builder and click "Build & Run Project".
-
-The application can be built and installed using flatpak builder:
-```
-$ flatpak-builder --force-clean --install --install-deps-from=flathub ./_flatpak_build ./build-aux/flatpak/org.gnome.Decibels.Devel.json
+```sh
+./build-aux/macos/build-app.sh
+open build/Decibels.app
 ```
 
-## Code of conduct
+`build-app.sh` installs the JavaScript dependencies, configures Meson, builds
+the GResources and assembles `build/Decibels.app`. The bundle links against
+Homebrew libraries and is intended for development.
 
-Decibels follows the [GNOME Code of Conduct](https://conduct.gnome.org/).
+## Distribution
 
-- **Be friendly.** Use welcoming and inclusive language.
-- **Be empathetic.** Be respectful of differing viewpoints and experiences.
-- **Be respectful.** When we disagree, we do so in a polite and constructive
-  manner.
-- **Be considerate.** Remember that decisions are often a difficult choice
-  between competing priorities.
-- **Be patient and generous.** If someone asks for help it is because they need
-  it.
-- **Try to be concise.** Read the discussion before commenting.
+Build a self-contained app and DMG:
 
-## Credits
+```sh
+./build-aux/macos/build-app.sh
+./build-aux/macos/package-distribution.sh
+```
 
-- [Audio Player app: issue by Allan Day](https://gitlab.gnome.org/Teams/Design/app-mockups/-/issues/96)
-- [Audio Player mockups](https://gitlab.gnome.org/Teams/Design/app-mockups/-/blob/master/audio-player/audio-player.png?ref_type=heads)
+The DMG is written to `dist/Decibels-<version>-macos-arm64.dmg`. The packaged
+app bundles the required dylibs, GStreamer plugins, GObject Introspection
+typelibs, GSettings schemas and GdkPixbuf loaders, and contains no
+`/opt/homebrew` references.
 
-[gnome-nightly]: https://nightly.gnome.org
+The build is ad-hoc signed, not notarized. On first launch, use
+**System Settings → Privacy & Security → Open Anyway**, or:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Decibels.app
+```
+
+## Project layout
+
+- `src/` — GJS/TypeScript application sources
+- `data/` — Blueprint UI, icons, styles and GResources
+- `build-aux/macos/` — app bundle, runtime bundling, distribution and native
+  LaunchServices helper
+- `README.md` — this file
+
+## Upstream and license
+
+Based on GNOME Decibels 49.6.1. Upstream: <https://gitlab.gnome.org/GNOME/decibels>.
+Licensed under the GNU General Public License v3.0; see [LICENSE](LICENSE).

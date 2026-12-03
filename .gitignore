@@ -5,3 +5,7 @@ node_modules/
 .fenv/
 .flatpak-builder/
 /subprojects/blueprint-compiler
+/build/
+/.npm-cache/
+/dist/
+/.DS_Store

@@ -5,7 +5,6 @@
 
     <file>style.css</file>
 
-    <file preprocess="xml-stripblanks">drag-overlay.ui</file>
     <file preprocess="xml-stripblanks">empty.ui</file>
     <file preprocess="xml-stripblanks">error.ui</file>
     <file preprocess="xml-stripblanks">header.ui</file>
@@ -21,5 +20,11 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/skip-backwards-10-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/skip-forward-10-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/speedometer-symbolic.svg</file>
+
+    <!-- The application icon is installed in the hicolor theme on Linux. The
+         macOS bundle has no icon theme search path, so expose it through the
+         application's resource icon path as well. -->
+    <file preprocess="xml-stripblanks" alias="icons/symbolic/apps/@APP_ID@-symbolic.svg">icons/hicolor/symbolic/apps/@APP_ID@-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/@APP_ID@.svg">icons/hicolor/scalable/apps/@APP_ID@.svg</file>
   </gresource>
 </gresources>

@@ -2,7 +2,7 @@ gnome = import('gnome')
 
 sources = [
   'application.ts',
-  'drag-overlay.ts',
+  'defaults.ts',
   'empty.ts',
   'error.ts',
   'header.ts',
@@ -10,7 +10,10 @@ sources = [
   'mpris.ts',
   'playback-rate-button.ts',
   'player.ts',
+  'preferences.ts',
+  'shortcuts.ts',
   'stream.ts',
+  'theme.ts',
   'volume-button.ts',
   'waveform-bar-chart.ts',
   'waveform-generator.ts',
@@ -50,6 +53,15 @@ app_launcher = configure_file(
   configuration: conf,
   install: true,
   install_dir: decibels_bindir
+)
+
+# Launcher used by the macOS application bundle. It resolves its data
+# directory from Contents/MacOS instead of the build-time prefix so the bundle
+# can be moved after building.
+configure_file(
+  input: 'org.gnome.Decibels.macos.in',
+  output: application_id + '.macos',
+  configuration: conf,
 )
 
 run_target(

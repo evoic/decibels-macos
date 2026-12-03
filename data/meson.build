@@ -1,17 +1,29 @@
+blueprint_compiler = find_program('blueprint-compiler')
+
+blueprint_sources = files(
+  'shortcuts-dialog.blp',
+  'empty.blp',
+  'error.blp',
+  'header.blp',
+  'playback-rate-button.blp',
+  'player.blp',
+  'volume-button.blp',
+  'window.blp',
+)
+
 blueprints = custom_target('blueprints',
-  input: files(
-    'shortcuts-dialog.blp',
-    'drag-overlay.blp',
-    'empty.blp',
-    'error.blp',
-    'header.blp',
-    'playback-rate-button.blp',
-    'player.blp',
-    'volume-button.blp',
-    'window.blp',
-  ),
-  output: '.',
-  command: [find_program('blueprint-compiler'), 'batch-compile', '@OUTPUT@', '@CURRENT_SOURCE_DIR@', '@INPUT@'],
+  input: blueprint_sources,
+  output: [
+    'shortcuts-dialog.ui',
+    'empty.ui',
+    'error.ui',
+    'header.ui',
+    'playback-rate-button.ui',
+    'player.ui',
+    'volume-button.ui',
+    'window.ui',
+  ],
+  command: [blueprint_compiler, 'batch-compile', '@OUTDIR@', '@CURRENT_SOURCE_DIR@', '@INPUT@'],
 )
 
 desktop_file = i18n.merge_file(

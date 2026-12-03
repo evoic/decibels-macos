@@ -1,13 +1,6 @@
-.drag-overlay-status-page {
-  background-color: color-mix(in srgb, var(--accent-bg-color), transparent);
-  color: var(--accent-fg-color);
-  padding: 32px;
-}
-
-.blurred {
-  filter: blur(6px);
-}
-
-.drag-overlay {
-  box-shadow: none;
+/* The full-colour application icon used by the empty state has a near-white
+ * body. Keep Adwaita's original window background and lift the icon with a
+ * soft shadow instead. */
+statuspage image.icon {
+  -gtk-icon-shadow: 0 4px 14px rgba(0, 0, 0, 0.30);
 }

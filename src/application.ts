@@ -7,6 +7,13 @@ import Gtk from "gi://Gtk?version=4.0";
 import { MPRIS } from "./mpris.js";
 import { Window } from "./window.js";
 import { APMediaStream } from "./stream.js";
+import { IS_MACOS } from "./defaults.js";
+import { APPreferencesWindow } from "./preferences.js";
+import { APShortcutsWindow } from "./shortcuts.js";
+import {
+  stop_system_appearance_watcher,
+  watch_system_appearance,
+} from "./theme.js";
 
 export class Application extends Adw.Application {
   static {
@@ -23,6 +30,8 @@ export class Application extends Adw.Application {
     });
 
     this.mpris = new MPRIS();
+
+    this.connect("shutdown", () => stop_system_appearance_watcher());
 
     GLib.set_application_name(_("Audio Player"));
     GLib.setenv("PULSE_PROP_application.icon_name", pkg.name, true);
@@ -41,41 +50,118 @@ export class Application extends Adw.Application {
         },
       },
       {
-        name: "quit",
-        activate: () => {
-          this.quit();
-        },
-      },
-      {
         name: "about",
         activate: () => {
           this.show_about_dialog_cb();
+        },
+      },
+      {
+        name: "preferences",
+        activate: () => {
+          const window = new APPreferencesWindow({ application: this });
+          window.present();
         },
       },
     ]);
 
     this.set_accels_for_action("app.new-window", ["<Control>n"]);
     this.set_accels_for_action("app.quit", ["<Control>q"]);
+    this.set_accels_for_action("app.preferences", ["<Control>comma"]);
+    this.set_accels_for_action("app.shortcuts", ["<Control>question"]);
     this.set_accels_for_action("win.open-file", ["<Control>o"]);
+
+    if (IS_MACOS) {
+      // GTK's native macOS menu bar exposes app.about, app.preferences and
+      // app.quit; the accelerators below are also shown in that menu.
+      this.set_accels_for_action("app.new-window", [
+        "<Meta>n",
+        "<Control>n",
+      ]);
+      this.set_accels_for_action("app.quit", ["<Meta>q", "<Control>q"]);
+      this.set_accels_for_action("app.preferences", [
+        "<Meta>comma",
+        "<Control>comma",
+      ]);
+      this.set_accels_for_action("app.shortcuts", [
+        "<Meta>question",
+        "<Control>question",
+      ]);
+      this.set_accels_for_action("win.open-file", ["<Meta>o", "<Control>o"]);
+    }
   }
 
-  private show_about_dialog_cb() {
-    const aboutDialog = Adw.AboutDialog.new_from_appdata(
-      `/org/gnome/Decibels/${pkg.name}.metainfo.xml`,
-      // remove commit tag
-      pkg.version.split("-")[0],
-    );
-    aboutDialog.set_version(pkg.version);
-    aboutDialog.set_developers([
+  private quitting = false;
+
+  /**
+   * Quit only after every playing window has faded its audio out. Cmd+Q, the
+   * macOS application menu and the Dock's Quit item all activate app.quit.
+   */
+  private quit_gracefully() {
+    if (this.quitting) return;
+
+    const playing = this.get_windows()
+      .filter((window): window is Window => window instanceof Window)
+      .filter((window) => window.stream?.prepared && window.stream?.playing);
+
+    if (playing.length === 0) {
+      this.quit();
+      return;
+    }
+
+    this.quitting = true;
+    let pending = playing.length;
+
+    for (const window of playing) {
+      window.stream.fade_out_and_stop(() => {
+        pending -= 1;
+        if (pending === 0) this.quit();
+      });
+    }
+  }
+
+  private configure_about(about: Adw.AboutDialog | Adw.AboutWindow) {
+    about.set_version(pkg.version);
+    about.set_developers([
       "Angelo Verlain https://vixalien.com",
       "David Keller https://gitlab.com/BlobCodes",
     ]);
-    aboutDialog.set_artists(["kramo https://kramo.page"]);
-    aboutDialog.set_designers(["Allan Day"]);
+    about.set_artists(["kramo https://kramo.page"]);
+    about.set_designers(["Allan Day"]);
     /* Translators: Replace "translator-credits" with your names, one name per line */
-    aboutDialog.set_translator_credits(_("translator-credits"));
+    about.set_translator_credits(_("translator-credits"));
+  }
 
-    aboutDialog.present(this.get_active_window());
+  private show_about_dialog_cb() {
+    const appdata = `/org/gnome/Decibels/${pkg.name}.metainfo.xml`;
+    // The appdata release entries use major.minor (for example 49.6), while
+    // the project version may contain a patch level (49.6.1).
+    const release_version = pkg.version
+      .split("-")[0]
+      .split(".")
+      .slice(0, 2)
+      .join(".");
+
+    if (IS_MACOS) {
+      // Adw.AboutDialog is a window-wide overlay on macOS, like the built-in
+      // shortcuts dialog; a regular window keeps the native traffic lights
+      // clear of the dialog surface.
+      const about_window = Adw.AboutWindow.new_from_appdata(
+        appdata,
+        release_version,
+      );
+      this.configure_about(about_window);
+      about_window.set_transient_for(this.get_active_window());
+      about_window.set_modal(true);
+      about_window.present();
+      return;
+    }
+
+    const about_dialog = Adw.AboutDialog.new_from_appdata(
+      appdata,
+      release_version,
+    );
+    this.configure_about(about_dialog);
+    about_dialog.present(this.get_active_window());
   }
 
   private present_new_window() {
@@ -121,6 +207,47 @@ export class Application extends Adw.Application {
         }),
       ];
     }
+  }
+
+  vfunc_startup(): void {
+    super.vfunc_startup();
+
+    // GtkApplication installs its own app.quit action during startup. Replace
+    // it so Cmd+Q, the macOS application menu and the Dock's Quit item all run
+    // the audio fade-out before quitting.
+    if (this.has_action("quit")) this.remove_action("quit");
+
+    this.add_action_entries([
+      {
+        name: "quit",
+        activate: () => {
+          this.quit_gracefully();
+        },
+      },
+    ]);
+
+    watch_system_appearance();
+
+    if (!IS_MACOS) return;
+
+    // Adw.Application creates app.shortcuts from shortcuts-dialog.ui. That
+    // dialog is a window-wide overlay on macOS and its tall sheet covers the
+    // native traffic lights, so replace it with a regular shortcuts window.
+    if (this.has_action("shortcuts")) this.remove_action("shortcuts");
+
+    this.add_action_entries([
+      {
+        name: "shortcuts",
+        activate: () => {
+          const parent = this.get_active_window();
+          const window = new APShortcutsWindow({ application: this });
+
+          if (parent && parent !== window) window.set_transient_for(parent);
+
+          window.present();
+        },
+      },
+    ]);
   }
 
   vfunc_activate(): void {

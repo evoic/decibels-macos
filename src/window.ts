@@ -6,12 +6,12 @@ import Gtk from "gi://Gtk?version=4.0";
 import Gdk from "gi://Gdk?version=4.0";
 
 import { APMediaStream } from "./stream.js";
+import { IS_MACOS } from "./defaults.js";
 
 import { APHeaderBar } from "./header.js";
 import { APEmptyState } from "./empty.js";
 import { APErrorState } from "./error.js";
 import { APPlayerState } from "./player.js";
-import { APDragOverlay } from "./drag-overlay.js";
 
 Gio._promisify(Gtk.FileDialog.prototype, "open", "open_finish");
 Gio._promisify(Gio.File.prototype, "query_info_async", "query_info_finish");
@@ -20,7 +20,6 @@ GObject.type_ensure(APHeaderBar.$gtype);
 GObject.type_ensure(APEmptyState.$gtype);
 GObject.type_ensure(APErrorState.$gtype);
 GObject.type_ensure(APPlayerState.$gtype);
-GObject.type_ensure(APDragOverlay.$gtype);
 
 export class Window extends Adw.ApplicationWindow {
   declare private readonly _stack: Gtk.Stack;
@@ -216,14 +215,42 @@ export class Window extends Adw.ApplicationWindow {
   }
 
   show_file() {
-    new Gtk.FileLauncher({ file: this.stream.file! }).open_containing_folder(
-      null,
-      null,
-      null,
-    );
+    const file = this.stream.file;
+
+    if (!file) return;
+
+    // Gtk.FileLauncher's open_containing_folder is not implemented by the
+    // macOS backend. Use Finder's native reveal command instead.
+    if (IS_MACOS) {
+      const path = file.get_path();
+
+      if (path) {
+        try {
+          Gio.Subprocess.new(
+            ["/usr/bin/open", "-R", path],
+            Gio.SubprocessFlags.NONE,
+          );
+          return;
+        } catch (error) {
+          console.error("Unable to reveal the file in Finder", error);
+        }
+      }
+    }
+
+    new Gtk.FileLauncher({ file }).open_containing_folder(null, null, null);
   }
 
+  private closing = false;
+
   vfunc_close_request(): boolean {
+    if (this.closing || this.stream.is_fading()) return true;
+
+    if (this.stream.prepared && this.stream.playing) {
+      this.closing = true;
+      this.stream.fade_out_and_stop(() => this.destroy());
+      return true;
+    }
+
     this.stream.reset();
     return false;
   }

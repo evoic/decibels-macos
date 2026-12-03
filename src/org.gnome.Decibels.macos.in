@@ -1,0 +1,43 @@
+#!@GJS@ -m
+
+import GLib from "gi://GLib";
+import { exit } from "system";
+
+// The bundle layout is fixed by macOS:
+//
+//   Decibels.app/Contents/MacOS/Decibels       <- this launcher
+//   Decibels.app/Contents/Resources/share/...  <- GJS package data
+//
+// Resolve the prefix from the launcher so the bundle keeps working when it is
+// moved (for example from the build directory to /Applications).
+const launcher_path = GLib.filename_from_uri(import.meta.url)[0];
+const macos_dir = GLib.path_get_dirname(launcher_path);
+const contents_dir = GLib.path_get_dirname(macos_dir);
+const resources_dir = GLib.build_filenamev([contents_dir, "Resources"]);
+
+// Used by src/defaults.ts to find the bundled LaunchServices helper.
+GLib.setenv("DECIBELS_MACOS_BUNDLE", contents_dir, true);
+
+imports.package.init({
+  name: "@APP_ID@",
+  version: "@PACKAGE_VERSION@",
+  prefix: resources_dir,
+  libdir: resources_dir,
+  datadir: resources_dir + "/share",
+});
+
+pkg.initGettext();
+pkg.initFormat();
+
+const loop = new GLib.MainLoop(null, false);
+import("resource://@resource_path@/js/main.js")
+  .then((main) => {
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      loop.quit();
+      const exitCode = imports.package.run(main);
+      exit(exitCode);
+      return GLib.SOURCE_REMOVE;
+    });
+  })
+  .catch(logError);
+loop.run();
